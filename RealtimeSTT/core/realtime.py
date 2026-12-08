@@ -7,6 +7,7 @@ import inspect
 import re
 import threading
 import time
+import unicodedata
 
 import numpy as np
 
@@ -107,7 +108,24 @@ def _normalize_realtime_punctuation_split_marks(marks="sentence,comma"):
 
 
 def _normalized_words(text):
-    return re.findall(r"[a-z0-9]+", (text or "").casefold())
+    """
+    Returns casefolded words for comparing punctuation split positions.
+
+    Combining marks stay part of the word they belong to, so Hindi "कैसे"
+    and French "très" are one word each.
+    """
+    text = (text or "").casefold()
+    if text.isascii():
+        return re.findall(r"[a-z0-9]+", text)
+
+    # Drop zero-width (non-)joiners, which occur inside Indic and Persian words.
+    text = unicodedata.normalize("NFC", text)
+    text = text.replace("\u200c", "").replace("\u200d", "")
+    words = "".join(
+        char if char.isalnum() or unicodedata.category(char).startswith("M") else " "
+        for char in text
+    ).split()
+    return [word for word in words if any(char.isalnum() for char in word)]
 
 
 def _last_strong_punctuation_index(text, before_index):
