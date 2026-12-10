@@ -572,6 +572,10 @@ def parse_arguments():
     if args.initial_prompt_realtime:
         args.initial_prompt_realtime = args.initial_prompt_realtime.replace("\\n", "\n")
 
+    # The recorder expects one comma-separated string of model paths, not a list
+    if args.openwakeword_model_paths:
+        args.openwakeword_model_paths = ",".join(args.openwakeword_model_paths)
+
     return args
 
 def _recorder_thread(loop):
