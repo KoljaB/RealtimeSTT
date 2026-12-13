@@ -100,6 +100,16 @@ class CustomTranscriptionEngineApiTests(unittest.TestCase):
         self.assertIs(PackageTranscriptionResult, TranscriptionResult)
 
     @unittest.skipIf(np is None, "NumPy is required for custom engine tests")
+    def test_normalization_counts_the_most_negative_pcm_sample(self):
+        engine = EchoEngine(TranscriptionEngineConfig(model="custom", normalize_audio=True))
+        audio = np.array([-32768, 0, 8192], dtype=np.int16)
+
+        normalized = engine._normalize_audio(audio)
+
+        np.testing.assert_allclose(normalized, [-0.95, 0.0, 0.2375])
+        np.testing.assert_array_equal(audio, [-32768, 0, 8192])
+
+    @unittest.skipIf(np is None, "NumPy is required for custom engine tests")
     def test_custom_engine_uses_shared_config_helpers(self):
         engine = EchoEngine(
             TranscriptionEngineConfig(
