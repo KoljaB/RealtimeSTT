@@ -173,6 +173,10 @@ class BaseTranscriptionEngine(ABC):
         if not self.config.normalize_audio:
             return audio
 
+        # abs(-32768) overflows in int16 and hides the loudest PCM sample.
+        dtype = getattr(audio, "dtype", None)
+        if getattr(dtype, "kind", None) == "i":
+            audio = audio.astype("float32")
         peak = abs(audio).max()
         if peak > 0:
             audio = (audio / peak) * 0.95
