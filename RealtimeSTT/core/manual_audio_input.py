@@ -20,6 +20,9 @@ def _numpy_audio_to_pcm16_bytes(chunk, original_sample_rate):
     Converts mono/stereo NumPy audio to 16 kHz mono int16 PCM bytes.
     """
     original_is_float = np.issubdtype(chunk.dtype, np.floating)
+    if np.issubdtype(chunk.dtype, np.float16):
+        # float16 rounds 32767 to 32768, wrapping full-scale peaks to -32768.
+        chunk = chunk.astype(np.float32)
 
     if chunk.ndim == 2:
         chunk = np.mean(chunk, axis=1)

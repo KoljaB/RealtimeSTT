@@ -96,6 +96,17 @@ class ManualAudioInputTests(unittest.TestCase):
             [-32767, -16383, 0, 16383, 32767],
         )
 
+    def test_feed_audio_preserves_float16_polarity_at_full_scale(self):
+        recorder = RecorderStub(buffer_size=7)
+        samples = np.array([-2, -1, -0.5, 0, 0.5, 1, 2], dtype=np.float16)
+
+        feed_audio(recorder, samples)
+
+        self.assertEqual(
+            np.frombuffer(recorder.audio_queue.items[0], dtype=np.int16).tolist(),
+            [-32767, -32767, -16383, 0, 16383, 32767, 32767],
+        )
+
     def test_feed_audio_averages_stereo_float_before_pcm16_scaling(self):
         recorder = RecorderStub(buffer_size=5)
         samples = np.array(
