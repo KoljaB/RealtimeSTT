@@ -49,6 +49,12 @@ class TranscriptionEngineConfig:
     normalize_audio: bool = False
     engine_options: Optional[Dict[str, Any]] = None
 
+    def __post_init__(self):
+        # Token prompts must be reusable across utterances. Iterators are
+        # single-use, and NumPy arrays do not have a reliable truth value.
+        if self.initial_prompt is not None and not isinstance(self.initial_prompt, (str, list, tuple)):
+            self.initial_prompt = tuple(self.initial_prompt)
+
 
 class TranscriptionEngineError(RuntimeError):
     """

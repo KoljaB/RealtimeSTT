@@ -187,6 +187,27 @@ class PyWhisperCppBackendTests(unittest.TestCase):
 
 
 class WhisperCppEngineContractTests(unittest.TestCase):
+    def test_transcribe_reuses_one_shot_token_prompt(self):
+        backend = FakeBackend()
+        config = TranscriptionEngineConfig(model="tiny.en", initial_prompt=iter([0, 42]))
+        engine = WhisperCppEngine(config, backend=backend)
+
+        for _ in range(2):
+            engine.transcribe(AudioVector([0.0]))
+            self.assertEqual(backend.calls[-1][1]["prompt_tokens"], (0, 42))
+
+    @unittest.skipIf(np is None, "NumPy is required for array prompts")
+    def test_transcribe_passes_array_prompt_without_testing_its_truth_value(self):
+        for ids in ([0], [1, 2]):
+            with self.subTest(ids=ids):
+                backend = FakeBackend()
+                config = TranscriptionEngineConfig(model="tiny.en", initial_prompt=np.array(ids))
+                engine = WhisperCppEngine(config, backend=backend)
+
+                engine.transcribe(AudioVector([0.0]))
+
+                self.assertEqual(backend.calls[0][1]["prompt_tokens"], tuple(ids))
+
     def test_transcribe_normalizes_audio_and_maps_segments_to_result(self):
         backend = FakeBackend()
         config = TranscriptionEngineConfig(
