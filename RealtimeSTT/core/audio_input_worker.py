@@ -221,26 +221,19 @@ def run_audio_data_worker(
         """
         Converts one audio chunk to mono int16 bytes at the target rate.
         """
-        if isinstance(chunk, np.ndarray):
-            if chunk.ndim == 2:
-                chunk = np.mean(chunk, axis=1)
-
-            if original_sample_rate != target_sample_rate:
-                logger.debug(f"Resampling from {original_sample_rate} Hz to {target_sample_rate} Hz.")
-                num_samples = int(len(chunk) * target_sample_rate / original_sample_rate)
-                chunk = signal.resample(chunk, num_samples)
-
-            chunk = chunk.astype(np.int16)
-        else:
+        if not isinstance(chunk, np.ndarray):
             chunk = np.frombuffer(chunk, dtype=np.int16)
+        elif chunk.ndim == 2:
+            chunk = np.mean(chunk, axis=1)
 
-            if original_sample_rate != target_sample_rate:
-                logger.debug(f"Resampling from {original_sample_rate} Hz to {target_sample_rate} Hz.")
-                num_samples = int(len(chunk) * target_sample_rate / original_sample_rate)
-                chunk = signal.resample(chunk, num_samples)
-                chunk = chunk.astype(np.int16)
+        if original_sample_rate != target_sample_rate:
+            logger.debug(f"Resampling from {original_sample_rate} Hz to {target_sample_rate} Hz.")
+            num_samples = int(len(chunk) * target_sample_rate / original_sample_rate)
+            chunk = signal.resample(chunk, num_samples)
+            # Ringing can exceed the PCM16 range and wrap to the opposite polarity.
+            chunk = np.clip(chunk, -32768, 32767)
 
-        return chunk.tobytes()
+        return chunk.astype(np.int16, copy=False).tobytes()
 
     audio_interface = None
     stream = None
