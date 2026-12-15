@@ -102,7 +102,7 @@ class AudioInputWorkerTests(unittest.TestCase):
         if IMPORT_ERROR is not None:
             self.skipTest(f"Audio input worker dependency missing: {IMPORT_ERROR}")
 
-    def test_worker_falls_back_to_device_rate_when_target_rate_fails(self):
+    def _capture_at_fallback_rate(self):
         shutdown_event = FakeEvent()
         queue = FakeQueue(shutdown_event)
         interrupt_stop_event = FakeEvent()
@@ -131,9 +131,24 @@ class AudioInputWorkerTests(unittest.TestCase):
                     use_microphone=FakeUseMicrophone(),
                 )
 
+        return audio_interface, queue
+
+    def test_worker_falls_back_to_device_rate_when_target_rate_fails(self):
+        audio_interface, queue = self._capture_at_fallback_rate()
         self.assertIn(48000, audio_interface.open_rates)
         self.assertTrue(queue.items)
         self.assertTrue(audio_interface.terminated)
+
+    def test_worker_clips_resampling_overshoot_before_pcm16_conversion(self):
+        # The step at the chunk boundary causes ringing beyond full scale.
+        for level, expected in ((30000, 32767), (-30000, -32768)):
+            samples = np.repeat(np.array([level, -level], dtype=np.int16), 512)
+            with self.subTest(level=level), mock.patch.object(
+                    FakeStream, "read", return_value=samples.tobytes()
+            ):
+                _, queue = self._capture_at_fallback_rate()
+                first_block = np.frombuffer(queue.items[0], dtype=np.int16)
+                self.assertEqual(first_block[1], expected)
 
 
 if __name__ == "__main__":
