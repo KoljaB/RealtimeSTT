@@ -52,6 +52,20 @@ class ManualAudioInputTests(unittest.TestCase):
         self.assertEqual(recorder.audio_queue.items, [raw_pcm])
         self.assertEqual(len(recorder.buffer), 0)
 
+    def test_feed_audio_keeps_frames_independent_across_partial_writes(self):
+        recorder = RecorderStub(buffer_size=3)
+        pcm = bytes(range(32))
+
+        feed_audio(recorder, pcm[:1])
+        feed_audio(recorder, pcm[1:27])
+        feed_audio(recorder, pcm[27:])
+
+        self.assertEqual(
+            recorder.audio_queue.items,
+            [pcm[i:i + 6] for i in range(0, 30, 6)],
+        )
+        self.assertEqual(recorder.buffer, pcm[30:])
+
     def test_feed_audio_keeps_int16_numpy_samples_unchanged(self):
         recorder = RecorderStub(buffer_size=5)
         samples = np.array([-30000, -123, 0, 123, 30000], dtype=np.int16)
