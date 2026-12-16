@@ -162,7 +162,8 @@ def feed_audio(recorder, chunk, original_sample_rate=16000):
 
     while len(recorder.buffer) >= buf_size:
         to_process = recorder.buffer[:buf_size]
-        recorder.buffer = recorder.buffer[buf_size:]
+        # Avoid copying the entire remaining PCM stream for each queued frame.
+        del recorder.buffer[:buf_size]
 
         recorder.audio_queue.put(to_process)
 
