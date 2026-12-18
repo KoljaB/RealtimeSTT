@@ -16,21 +16,27 @@ Create the recorder with `use_microphone=False` and call `feed_audio()`.
 `feed_audio()` accepts raw audio chunks and places normalized recorder audio
 into the input queue.
 
-Best input format:
+**Raw bytes** must already be 16 kHz mono signed 16-bit PCM in little-endian
+order. The recorder queues these bytes unchanged. Passing a different
+`original_sample_rate` does not resample them, and a file container such as WAV
+must be decoded before passing its bytes.
 
-- 16-bit signed PCM
-- mono
-- 16000 Hz
-- little-endian bytes
+**Decoded NumPy arrays** can be mono or shaped as `(frames, channels)`. Pass the
+array's actual sample rate; RealtimeSTT averages channels and resamples the
+array to 16 kHz when needed. For example, for a 48 kHz array:
 
 ```python
-recorder.feed_audio(chunk, original_sample_rate=16000)
+recorder.feed_audio(samples, original_sample_rate=48000)
 ```
 
-If `original_sample_rate` is not 16000, RealtimeSTT resamples the chunk before
-processing.
-
 ## Minimal File Example
+
+To turn a WAV recording into headerless PCM for the byte-input examples, use
+FFmpeg:
+
+```sh
+ffmpeg -i input.wav -map 0:a:0 -ac 1 -ar 16000 -c:a pcm_s16le -f s16le audio_chunk.pcm
+```
 
 ```python
 from RealtimeSTT import AudioToTextRecorder
@@ -71,11 +77,14 @@ application flow that should wait for final utterances.
 
 ## From A Websocket Or Browser
 
-Convert incoming audio to 16-bit mono PCM before feeding:
+Decode and resample at the source or before feeding. For raw packets, check the
+sample rate instead of passing it through as if it were used for resampling:
 
 ```python
 def handle_pcm_packet(recorder, pcm_bytes, sample_rate):
-    recorder.feed_audio(pcm_bytes, original_sample_rate=sample_rate)
+    if sample_rate != 16000:
+        raise ValueError("Resample PCM bytes to 16 kHz before feeding")
+    recorder.feed_audio(pcm_bytes)
 ```
 
 The FastAPI browser server includes a production-shaped example of this pattern.
@@ -129,8 +138,8 @@ if __name__ == "__main__":
         on_realtime_transcription_update=live,
     )
 
-    for chunk in audio_chunks():
-        recorder.feed_audio(chunk, original_sample_rate=48000)
+    for samples in audio_chunks():  # decoded NumPy arrays at 48 kHz
+        recorder.feed_audio(samples, original_sample_rate=48000)
 
     print("final:", recorder.text())
     recorder.shutdown()
