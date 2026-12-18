@@ -3,11 +3,13 @@ import logging
 import os
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 
 from RealtimeSTT.audio_recorder import DEACTIVITY_SILENCE_CONFIRMATION_DURATION
 from RealtimeSTT.audio_recorder_client import AudioToTextRecorderClient
+from RealtimeSTT.core.wakeword import setup_wakeword_detection
 
 
 class StartServerArgsTests(unittest.TestCase):
@@ -112,6 +114,44 @@ class StartServerArgsTests(unittest.TestCase):
 
         self.assertIn("--silero_deactivity_detection", args)
         self.assertNotIn("--no-silero_deactivity_detection", args)
+
+    def test_openwakeword_model_paths_reach_the_recorder(self):
+        loaded_paths = []
+
+        def fake_model(wakeword_models, inference_framework):
+            loaded_paths.append(list(wakeword_models))
+            return SimpleNamespace(models=dict.fromkeys(wakeword_models))
+
+        openwakeword = SimpleNamespace(
+            utils=SimpleNamespace(download_models=lambda: None)
+        )
+        # Paths given as separate values, and as the client's comma-separated value.
+        for args in (
+            [
+                "stt-server",
+                "--wakeword_backend", "openwakeword",
+                "--openwakeword_model_paths", "a.onnx", "b.onnx",
+            ],
+            self._server_args(
+                wakeword_backend="openwakeword",
+                openwakeword_model_paths="a.onnx,b.onnx",
+            ),
+        ):
+            with self.subTest(args=args):
+                loaded_paths.clear()
+                parsed = self._parse_server_args(args)
+
+                setup_wakeword_detection(
+                    SimpleNamespace(use_wake_words=True),
+                    parsed.wakeword_backend,
+                    parsed.wake_words,
+                    parsed.wake_words_sensitivity,
+                    parsed.openwakeword_model_paths,
+                    parsed.openwakeword_inference_framework,
+                    load_openwakeword_modules=lambda: (openwakeword, fake_model),
+                )
+
+                self.assertEqual(loaded_paths, [["a.onnx", "b.onnx"]])
 
 
 if __name__ == "__main__":
