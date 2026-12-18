@@ -66,14 +66,12 @@ Overflow warnings mean audio arrives faster than it is being consumed. Try:
 
 ### External Audio Sounds Garbled
 
-Check that chunks passed to `feed_audio()` are:
+For raw bytes, check that the data is already 16 kHz mono signed 16-bit
+little-endian PCM, with no file headers. Setting `original_sample_rate` does
+not resample raw bytes. If you pass a decoded NumPy array instead, supply its
+actual sample rate.
 
-- 16-bit signed PCM bytes.
-- Mono.
-- Labeled with the correct `original_sample_rate`.
-- In the correct byte order.
-
-See [external-audio.md](external-audio.md).
+See [external-audio.md](external-audio.md) for conversion examples.
 
 ## CUDA And PyTorch
 

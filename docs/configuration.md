@@ -171,9 +171,9 @@ When `use_microphone=False`, call:
 recorder.feed_audio(chunk, original_sample_rate=16000)
 ```
 
-`chunk` should be 16-bit mono PCM bytes. If `original_sample_rate` is not
-16000, the recorder resamples before placing audio into its queue. More detail
-lives in [external-audio.md](external-audio.md).
+For raw bytes, supply 16 kHz mono signed 16-bit little-endian PCM. The
+`original_sample_rate` argument controls resampling only for decoded NumPy
+arrays. See [external-audio.md](external-audio.md) for conversion examples.
 
 ## Shutdown
 
