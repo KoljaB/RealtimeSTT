@@ -16,6 +16,7 @@ try:
         _confirm_realtime_punctuation_split_candidate,
         _find_punctuation_split,
         _normalize_realtime_punctuation_split_marks,
+        _normalized_words,
         _select_realtime_punctuation_split_hint,
         run_realtime_worker,
     )
@@ -681,6 +682,42 @@ class RealtimePunctuationSplitTests(unittest.TestCase):
                 ("-",),
             )
         )
+
+    def test_non_latin_sentences_are_split(self):
+        # (text, end of the word before the question mark); one second per word.
+        cases = {
+            "hindi": ("आप आज सुबह कैसे हैं? मैं बिल्कुल ठीक हूँ", 5.0),
+            "telugu": ("మీరు ఈ రోజు ఎలా ఉన్నారు? నేను బాగున్నాను అండి", 5.0),
+            "russian": ("Как у тебя дела? У меня всё хорошо", 4.0),
+        }
+        for language, (text, expected_end) in cases.items():
+            with self.subTest(language=language):
+                words = result_with_words(*(
+                    (f" {word}", float(index), index + 1.0)
+                    for index, word in enumerate(text.split())
+                ))
+                self.assertEqual(
+                    _find_punctuation_split(words, text), ("?", expected_end)
+                )
+
+    def test_accented_word_does_not_match_a_later_word_ending(self):
+        # "près" and "après" must not both be reduced to a trailing "s".
+        text = "Nous étions vraiment tout près. Elle arrive après le repas"
+        words = result_with_words(*(
+            (f" {word}", float(index), index + 1.0)
+            for index, word in enumerate(text.split())
+        ))
+        self.assertEqual(_find_punctuation_split(words, text), (".", 5.0))
+
+    def test_normalized_words_handles_marks_joiners_and_symbols(self):
+        self.assertEqual(
+            _normalized_words("It's a real-time_test, No. 3!"),
+            ["it", "s", "a", "real", "time", "test", "no", "3"],
+        )
+        self.assertEqual(_normalized_words("cafe\u0301"), _normalized_words("caf\u00e9"))
+        self.assertEqual(_normalized_words("नेट\u200dवर्क"), ["नेटवर्क"])
+        self.assertEqual(_normalized_words("ok \u2764\ufe0f"), ["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()
