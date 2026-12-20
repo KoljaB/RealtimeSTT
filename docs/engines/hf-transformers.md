@@ -95,9 +95,9 @@ Useful options:
 - `engine_options["return_time_stamps"]`: request timestamps where supported.
 - `engine_options["sample_rate"]`: sample rate for in-memory audio.
 
-Two-letter language codes are mapped to names for common languages such as
-English, German, Spanish, French, Japanese, Korean, Portuguese, Russian, and
-Chinese.
+Language codes are mapped to the names Qwen3-ASR expects, including `hi`
+for Hindi, `vi` for Vietnamese, `yue` for Cantonese, and `fil` for Filipino.
+You can also pass a language name directly.
 
 ## Moonshine
 

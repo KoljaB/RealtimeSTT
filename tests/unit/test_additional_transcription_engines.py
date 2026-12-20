@@ -694,6 +694,23 @@ class Qwen3ASREngineTests(unittest.TestCase):
             with self.assertRaisesRegex(TranscriptionEngineError, "qwen-asr"):
                 Qwen3ASRBackend(config)
 
+    def test_engine_resolves_qwen_languages_before_transcription(self):
+        backend = FakeBackend()
+        config = TranscriptionEngineConfig(model="Qwen/Qwen3-ASR-1.7B")
+        engine = Qwen3ASREngine(config, backend=backend)
+
+        for language, expected in (
+            ("hi", "Hindi"),
+            ("VI", "Vietnamese"),
+            ("yue", "Cantonese"),
+            ("fil", "Filipino"),
+            ("Dutch", "Dutch"),
+            (None, None),
+        ):
+            with self.subTest(language=language):
+                engine.transcribe(AudioVector([0.0]), language=language)
+                self.assertEqual(backend.calls[-1][1]["language"], expected)
+
     def test_engine_maps_language_code_and_timestamps(self):
         backend = FakeBackend(output=[FakeOutput(" qwen transcript ", "German")])
         config = TranscriptionEngineConfig(
