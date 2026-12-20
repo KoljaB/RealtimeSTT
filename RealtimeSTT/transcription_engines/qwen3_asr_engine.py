@@ -18,15 +18,34 @@ DEFAULT_QWEN3_ASR_MODEL = "Qwen/Qwen3-ASR-1.7B"
 
 QWEN_LANGUAGE_NAMES = {
     "ar": "Arabic",
+    "cs": "Czech",
+    "da": "Danish",
     "de": "German",
+    "el": "Greek",
     "en": "English",
     "es": "Spanish",
+    "fa": "Persian",
+    "fi": "Finnish",
+    "fil": "Filipino",
     "fr": "French",
+    "hi": "Hindi",
+    "hu": "Hungarian",
+    "id": "Indonesian",
     "it": "Italian",
     "ja": "Japanese",
     "ko": "Korean",
+    "mk": "Macedonian",
+    "ms": "Malay",
+    "nl": "Dutch",
+    "pl": "Polish",
     "pt": "Portuguese",
+    "ro": "Romanian",
     "ru": "Russian",
+    "sv": "Swedish",
+    "th": "Thai",
+    "tr": "Turkish",
+    "vi": "Vietnamese",
+    "yue": "Cantonese",
     "zh": "Chinese",
 }
 
@@ -138,9 +157,7 @@ class Qwen3ASREngine(BaseTranscriptionEngine):
 
         if not language:
             return None
-        if len(language) == 2:
-            return QWEN_LANGUAGE_NAMES.get(language.lower(), language)
-        return language
+        return QWEN_LANGUAGE_NAMES.get(language.lower(), language)
 
     def transcribe(self, audio, language=None, use_prompt=True):
         """
