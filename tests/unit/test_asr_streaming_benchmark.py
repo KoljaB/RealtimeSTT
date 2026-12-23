@@ -1,9 +1,11 @@
+import io
 import json
 import struct
 import tempfile
 import unittest
 import wave
 from pathlib import Path
+from unittest.mock import patch
 
 from tools.benchmarks import benchmark_asr_ab as ab_benchmark
 from tools.benchmarks import benchmark_asr_streaming as benchmark
@@ -224,6 +226,36 @@ class StreamingBenchmarkUtilityTests(unittest.TestCase):
             self.assertNotIn(secret, serialized)
         self.assertRegex(safe["records"][0]["clip_id"], r"^clip-[0-9a-f]{12}$")
         self.assertFalse(safe["sensitive_details_included"])
+
+    def test_http_ab_keeps_repeated_ids_separate(self):
+        corpus = [
+            ab_benchmark.Clip(
+                "1563", "en", "one", "ground_truth", None, None,
+                Path(f"{word}.wav"), pcm, 1.0,
+            )
+            for word, pcm in (("one", b"\x01\x00"), ("two", b"\x02\x00"))
+        ]
+
+        def respond(request, timeout):
+            if isinstance(request, str):
+                return io.BytesIO(b'{"status": "ok"}')
+            text = {b"\x01\x00": "one", b"\x02\x00": "two"}[request.data]
+            return io.BytesIO(json.dumps({"text": text}).encode())
+
+        with patch("urllib.request.urlopen", respond):
+            report = ab_benchmark.run_target(
+                ab_benchmark.Target("test", "http://example.invalid"),
+                corpus, repetitions=3, seed=1, timeout_s=1, concurrency=2,
+            )
+
+        self.assertEqual(report["concurrency"]["successful_requests"], 6)
+        first, second = report["accuracy_records"]
+        for record, expected in ((first, "one"), (second, "two")):
+            self.assertEqual(record["clip_id"], "1563")
+            self.assertEqual(record["hypothesis_variants"], {expected: 3})
+            self.assertEqual(record["hypothesis"], expected)
+            self.assertTrue(record["deterministic_across_repetitions"])
+        self.assertEqual(report["accuracy"]["wer"], 0.5)
 
     def test_http_ab_default_report_is_publish_safe(self):
         report = {
