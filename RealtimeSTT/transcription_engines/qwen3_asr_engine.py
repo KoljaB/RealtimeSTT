@@ -155,7 +155,8 @@ class Qwen3ASREngine(BaseTranscriptionEngine):
         Resolves a Qwen3-ASR language display name.
         """
 
-        if not language:
+        language = (language or "").strip()
+        if not language or language.lower() == "auto":
             return None
         return QWEN_LANGUAGE_NAMES.get(language.lower(), language)
 

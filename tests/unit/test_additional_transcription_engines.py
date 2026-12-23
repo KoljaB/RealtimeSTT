@@ -705,6 +705,10 @@ class Qwen3ASREngineTests(unittest.TestCase):
             ("yue", "Cantonese"),
             ("fil", "Filipino"),
             ("Dutch", "Dutch"),
+            (" hi ", "Hindi"),
+            ("auto", None),
+            (" AUTO ", None),
+            ("  ", None),
             (None, None),
         ):
             with self.subTest(language=language):
