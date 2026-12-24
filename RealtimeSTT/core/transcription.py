@@ -81,6 +81,17 @@ class TranscriptionWorker:
                     self.queue.put(data)
                 else:
                     time.sleep(TIME_SLEEP)
+            except (EOFError, OSError) as e:
+                # The recorder closed its end or its process died. No request
+                # can arrive any more, and nobody else may be left to stop us.
+                if not self.shutdown_event.is_set():
+                    logging.error(
+                        "Lost the connection to the recorder (%r). "
+                        "Stopping the transcription worker.",
+                        e,
+                    )
+                    self.shutdown_event.set()
+                break
             except Exception as e:
                 logging.error(f"Error receiving data from connection: {e}", exc_info=True)
                 time.sleep(TIME_SLEEP)

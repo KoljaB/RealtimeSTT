@@ -1,3 +1,4 @@
+import multiprocessing as mp
 import threading
 import time
 import unittest
@@ -104,6 +105,37 @@ class TranscriptionWorkerShutdownTests(unittest.TestCase):
         self.assertTrue(worker.stdout_pipe.closed)
         self.assertEqual(worker.conn.sent, [])
         log_error.assert_not_called()
+
+    def test_worker_stops_once_recorder_end_of_pipe_is_gone(self):
+        worker = self.make_worker()
+        recorder_end, worker.conn = mp.Pipe()
+        engine = BlockingEngine()
+
+        with patch.object(
+            transcription_module,
+            "create_transcription_engine",
+            return_value=engine,
+        ), patch.object(
+            transcription_module.sf,
+            "read",
+            return_value=(np.zeros(160, dtype=np.float32), 16000),
+        ), patch.object(
+            transcription_module.logging,
+            "error",
+        ) as log_error:
+            thread = threading.Thread(target=worker.run, daemon=True)
+            thread.start()
+            self.assertTrue(worker.ready_event.wait(0.5))
+
+            recorder_end.close()
+            thread.join(timeout=1.0)
+            stopped = not thread.is_alive()
+            worker.shutdown_event.set()
+            thread.join(timeout=1.0)
+
+        self.assertTrue(stopped, "worker kept running without a recorder")
+        self.assertEqual(engine.close_calls, 1)
+        log_error.assert_called_once()
 
     def test_warmup_failure_still_closes_initialized_engine(self):
         worker = self.make_worker()
