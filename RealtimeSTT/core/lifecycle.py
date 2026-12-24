@@ -314,9 +314,13 @@ def abort_recording(recorder):
     state = recorder.state
     recorder.start_recording_on_voice_activity = False
     recorder.stop_recording_on_voice_deactivity = False
+    # Look up the text() call before interrupting it. Without a running call
+    # (manual start(), repeated abort()) nobody would answer the interrupt.
+    text_call_finished = recorder._text_call_finished
     recorder.interrupt_stop_event.set()
-    if recorder.state != "inactive": # inactive aborts never set was_interrupted
-        recorder.was_interrupted.wait()
+    if recorder.state != "inactive":
+        if text_call_finished is not None:
+            text_call_finished.wait()
         set_recorder_state(recorder, "transcribing")
     recorder.was_interrupted.clear()
     if recorder.is_recording:

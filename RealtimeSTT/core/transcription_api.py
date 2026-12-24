@@ -25,23 +25,30 @@ def text(recorder, on_transcription_finished=None, word_timestamps=None):
     """
     recorder.interrupt_stop_event.clear()
     recorder.was_interrupted.clear()
+    call_finished = threading.Event()
+    recorder._text_call_finished = call_finished
     try:
-        recorder.wait_audio()
-    except KeyboardInterrupt:
-        logger.info("KeyboardInterrupt in text() method")
-        recorder.shutdown()
-        raise  # Re-raise the exception after cleanup
+        try:
+            recorder.wait_audio()
+        except KeyboardInterrupt:
+            logger.info("KeyboardInterrupt in text() method")
+            recorder.shutdown()
+            raise  # Re-raise the exception after cleanup
 
-    if recorder.is_shut_down or recorder.interrupt_stop_event.is_set():
-        if recorder.interrupt_stop_event.is_set():
-            recorder.was_interrupted.set()
-        return ""
+        if recorder.is_shut_down or recorder.interrupt_stop_event.is_set():
+            if recorder.interrupt_stop_event.is_set():
+                recorder.was_interrupted.set()
+            return ""
 
-    if on_transcription_finished:
-        threading.Thread(target=on_transcription_finished,
-                        args=(recorder.transcribe(word_timestamps),)).start()
-    else:
-        return recorder.transcribe(word_timestamps)
+        if on_transcription_finished:
+            threading.Thread(target=on_transcription_finished,
+                            args=(recorder.transcribe(word_timestamps),)).start()
+        else:
+            return recorder.transcribe(word_timestamps)
+    finally:
+        # abort() waits for this call. Release it on every way out: the
+        # result or an error can arrive after the interrupt was requested.
+        call_finished.set()
 
 
 def transcribe(recorder, word_timestamps=None):
