@@ -35,7 +35,7 @@ if __name__ == '__main__':
     def clear_console():
         os.system('clear' if os.name == 'posix' else 'cls')
 
-    async def handler(websocket, path):
+    async def handler(websocket):
 
         print ("\r└─ OK")
         if WAIT_FOR_START_COMMAND:
@@ -45,12 +45,13 @@ if __name__ == '__main__':
         connected_clients.add(websocket)
 
         try:
-            while True:
-                async for message in websocket:
-                    data = json.loads(message)
-                    if data.get("type") == "command" and data.get("content") == "start-recording":
-                        print ("\r└─ OK")
-                        start_recording_event.set() 
+            # The loop ends when the client disconnects. (Wrapping it in
+            # `while True` spun forever on a closed connection.)
+            async for message in websocket:
+                data = json.loads(message)
+                if data.get("type") == "command" and data.get("content") == "start-recording":
+                    print ("\r└─ OK")
+                    start_recording_event.set() 
 
         except json.JSONDecodeError:
             print (Fore.RED + "STT Received an invalid JSON message." + Style.RESET_ALL)
@@ -61,7 +62,7 @@ if __name__ == '__main__':
         finally:
 
             print("client disconnected")
-            connected_clients.remove(websocket)
+            connected_clients.discard(websocket)
             print ("waiting for clients")
             print ("└─ ... ", end='', flush=True)
 
@@ -92,9 +93,9 @@ if __name__ == '__main__':
 
 
     async def broadcast(message_obj):
-        if connected_clients:
-            for client in connected_clients:
-                await client.send(json.dumps(message_obj))
+        # websockets.broadcast skips clients that are closing, so one client
+        # leaving mid-send can't stop messages to everyone else.
+        websockets.broadcast(connected_clients, json.dumps(message_obj))
 
     async def send_handler():
         while True:
@@ -169,13 +170,12 @@ if __name__ == '__main__':
     threading.Thread(target=recorder_thread, daemon=True).start()
     threading.Thread(target=transcriber_thread, daemon=True).start()
 
-    start_server = websockets.serve(handler, server, port)
-    loop = asyncio.get_event_loop()
+    async def main():
+        # websockets 14+ needs a running event loop to create the server.
+        async with websockets.serve(handler, server, port):
+            print ("\r└─ OK")
+            print ("waiting for clients")
+            print ("└─ ... ", end='', flush=True)
+            await send_handler()
 
-    print ("\r└─ OK")
-    print ("waiting for clients")
-    print ("└─ ... ", end='', flush=True)
-
-    loop.run_until_complete(start_server)
-    loop.create_task(send_handler())
-    loop.run_forever()
+    asyncio.run(main())
