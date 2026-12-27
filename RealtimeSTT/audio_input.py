@@ -44,20 +44,17 @@ class AudioInput:
 
     def get_supported_sample_rates(self, device_index):
         """
-        Returns standard sample rates supported by the specified device.
+        Returns standard sample rates supported for the configured channels and format.
         """
         standard_rates = [8000, 9600, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000]
         supported_rates = []
-
-        device_info = self.audio_interface.get_device_info_by_index(device_index)
-        max_channels = device_info.get('maxInputChannels')
 
         for rate in standard_rates:
             try:
                 if self.audio_interface.is_format_supported(
                     rate,
                     input_device=device_index,
-                    input_channels=max_channels,
+                    input_channels=self.channels,
                     input_format=self.audio_format,
                 ):
                     supported_rates.append(rate)
