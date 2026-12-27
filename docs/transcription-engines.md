@@ -35,6 +35,7 @@ CLI-style names work where listed.
 | `whisper_cpp` | Optional production backend | [engines/whisper-cpp.md](engines/whisper-cpp.md) |
 | `transcribe_cpp`, `parakeet_transcribe_cpp` | Optional low-latency offline Parakeet CUDA/CPU backend | [engines/transcribe-cpp.md](engines/transcribe-cpp.md) |
 | `openai_whisper` | Optional production backend | [engines/openai-whisper.md](engines/openai-whisper.md) |
+| `whisper_megakernel`, `voxtral_megakernel` | Experimental, source-built CUDA engines for utterances up to 30 seconds | [engines/megakernel.md](engines/megakernel.md) |
 | `moonshine`, `moonshine_streaming` | Experimental Transformers backend; English-only adapter | [engines/moonshine.md](engines/moonshine.md) |
 | `sherpa_onnx_moonshine`, `sherpa_moonshine`, `moonshine_sherpa_onnx` | CPU INT8 sherpa-onnx backend | [engines/sherpa-onnx.md](engines/sherpa-onnx.md) |
 | `sherpa_onnx_nemotron`, `sherpa_nemotron`, `nemotron_sherpa_onnx`, `nemotron` | CPU INT8 multilingual Nemotron streaming backend | [engines/sherpa-onnx.md](engines/sherpa-onnx.md) |
@@ -114,6 +115,7 @@ meaningful for one engine may be ignored or invalid for another.
 | `whisper_cpp` | Usually yes for model names supported by `pywhispercpp`. | Local ggml model paths or `download_root`/`models_dir` may be used. |
 | `transcribe_cpp` | No. | Download a compatible GGUF into a persistent directory and pass its local path; an optional SHA-256 can be verified at startup. |
 | `openai_whisper` | Yes, through `openai-whisper`. | Local model names/paths supported by that package. |
+| `whisper_megakernel`, `voxtral_megakernel` | No. | Build the selected CUDA extension and prepare its pinned weights in a separate source checkout. |
 | `moonshine`, `granite_speech`, `qwen3_asr`, `cohere_transcribe` | Yes, through Hugging Face or the engine package, subject to access. | `download_root` maps to cache options where supported. |
 | `funasr` | Yes, through ModelScope by default or Hugging Face with `hub="hf"`. | `download_root` sets `MODELSCOPE_CACHE` and `HF_HOME` defaults; local model directories may be passed as `model`. |
 | `parakeet` NeMo | Yes, through NeMo model loading. | NeMo cache/model options may be passed in `transcription_engine_options`. |
