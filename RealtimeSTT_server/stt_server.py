@@ -755,6 +755,7 @@ async def data_handler(websocket):
                 if extended_logging:
                     debug_print(f"Processing audio chunk with sample rate {sample_rate}")
                 chunk = message[4+metadata_length:]
+                recorder_chunk = decode_and_resample(chunk, sample_rate, 16000)
 
                 if writechunks:
                     if not wav_file:
@@ -763,15 +764,17 @@ async def data_handler(websocket):
                         wav_file.setsampwidth(pyaudio.get_sample_size(FORMAT))
                         wav_file.setframerate(sample_rate)
 
-                    wav_file.writeframes(chunk)
+                    wav_rate = wav_file.getframerate()
+                    wav_chunk = chunk
+                    if wav_rate == 16000:
+                        wav_chunk = recorder_chunk
+                    elif chunk and wav_rate != sample_rate:
+                        wav_chunk = decode_and_resample(chunk, sample_rate, wav_rate)
+                    wav_file.writeframes(wav_chunk)
 
-                if sample_rate != 16000:
-                    resampled_chunk = decode_and_resample(chunk, sample_rate, 16000)
-                    if extended_logging:
-                        debug_print(f"Resampled chunk size: {len(resampled_chunk)} bytes")
-                    recorder.feed_audio(resampled_chunk)
-                else:
-                    recorder.feed_audio(chunk)
+                if sample_rate != 16000 and extended_logging:
+                    debug_print(f"Resampled chunk size: {len(recorder_chunk)} bytes")
+                recorder.feed_audio(recorder_chunk)
             else:
                 print(f"{bcolors.WARNING}Received non-binary message on data connection{bcolors.ENDC}")
     except websockets.exceptions.ConnectionClosed as e:
