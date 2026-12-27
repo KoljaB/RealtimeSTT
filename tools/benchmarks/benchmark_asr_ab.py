@@ -331,16 +331,16 @@ def run_target(
     except Exception as exc:
         health_error = _error_text(exc)
 
-    jobs: list[tuple[int, Clip]] = []
+    jobs: list[tuple[int, int]] = []
     rng = random.Random(seed)
     for repetition in range(max(1, repetitions)):
-        order = list(corpus)
+        order = list(range(len(corpus)))
         rng.shuffle(order)
-        jobs.extend((repetition, clip) for clip in order)
+        jobs.extend((repetition, index) for index in order)
 
-    def one(job: tuple[int, Clip]) -> dict[str, Any]:
-        repetition, clip = job
-        result = transcribe_http(target, clip, timeout_s)
+    def one(job: tuple[int, int]) -> dict[str, Any]:
+        repetition, index = job
+        result = transcribe_http(target, corpus[index], timeout_s)
         result["repetition"] = repetition
         result["target"] = target.label
         return result
@@ -353,12 +353,11 @@ def run_target(
             requests = [future.result() for future in futures]
 
     successful = [item for item in requests if item["error"] is None]
-    hypotheses: dict[str, list[str]] = {clip.clip_id: [] for clip in corpus}
-    for item in requests:
-        hypotheses[item["clip_id"]].append(item["text"])
+    hypotheses: list[list[str]] = [[] for _ in corpus]
+    for (_, index), item in zip(jobs, requests):
+        hypotheses[index].append(item["text"])
     accuracy_records = []
-    for clip in corpus:
-        variants = hypotheses[clip.clip_id]
+    for clip, variants in zip(corpus, hypotheses):
         counts: dict[str, int] = {}
         for variant in variants:
             counts[variant] = counts.get(variant, 0) + 1
