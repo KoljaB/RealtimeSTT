@@ -23,10 +23,17 @@ def text(recorder, on_transcription_finished=None, word_timestamps=None):
     """
     Waits for audio and returns the final transcription text.
     """
-    recorder.interrupt_stop_event.clear()
-    recorder.was_interrupted.clear()
-    call_finished = threading.Event()
-    recorder._text_call_finished = call_finished
+    call = object()
+    with recorder._text_condition:
+        # Never clear an interrupt while an earlier call is still unwinding.
+        if recorder._aborting:
+            return ""
+        if not recorder._text_calls:
+            recorder.interrupt_stop_event.clear()
+            recorder.was_interrupted.clear()
+        elif recorder.interrupt_stop_event.is_set():
+            return ""
+        recorder._text_calls[call] = threading.get_ident()
     try:
         try:
             recorder.wait_audio()
@@ -48,7 +55,9 @@ def text(recorder, on_transcription_finished=None, word_timestamps=None):
     finally:
         # abort() waits for this call. Release it on every way out: the
         # result or an error can arrive after the interrupt was requested.
-        call_finished.set()
+        with recorder._text_condition:
+            del recorder._text_calls[call]
+            recorder._text_condition.notify_all()
 
 
 def transcribe(recorder, word_timestamps=None):
@@ -59,6 +68,8 @@ def transcribe(recorder, word_timestamps=None):
     set_recorder_state(recorder, "transcribing")
     if recorder.on_transcription_start:
         abort_value = recorder.on_transcription_start(audio_copy)
+        if recorder.interrupt_stop_event.is_set():
+            return ""
         if not abort_value:
             return recorder.perform_final_transcription(
                 audio_copy,

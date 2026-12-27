@@ -24,7 +24,9 @@ class AbortRecorderStub(RecorderStub):
         super().__init__()
         self.state = "inactive"
         self.is_shut_down = False
-        self._text_call_finished = None
+        self._text_condition = threading.Condition()
+        self._text_calls = {}
+        self._aborting = False
         self.on_transcription_start = None
         self.spinner_transcribing_text = "transcribing"
         self.stop_calls = 0
@@ -113,6 +115,91 @@ class AbortTests(unittest.TestCase):
         self.assert_abort_returns(recorder)
 
         self.assertEqual(recorder.stop_calls, 1)
+
+    def test_abort_from_transcription_callback_skips_backend_and_self_wait(self):
+        recorder = AbortRecorderStub()
+        recorder.on_transcription_start = lambda audio: abort_recording(recorder)
+        recorder.perform_final_transcription = mock.Mock()
+        with mock.patch.object(recorder._text_condition, "wait_for") as wait:
+            self.assertEqual(text(recorder), "")
+        wait.assert_not_called()
+        recorder.perform_final_transcription.assert_not_called()
+        self.assertFalse(recorder._text_calls)
+
+    def test_stalled_backend_preserves_interrupt_until_exit(self):
+        recorder = AbortRecorderStub()
+        entered = threading.Event()
+        release = threading.Event()
+
+        def stalled(*args, **kwargs):
+            entered.set()
+            release.wait(5)
+
+        recorder.perform_final_transcription = stalled
+        worker = threading.Thread(target=text, args=(recorder,), daemon=True)
+        worker.start()
+        try:
+            self.assertTrue(entered.wait(2))
+            with self.assertLogs("realtimestt", level="WARNING") as logs:
+                self.assert_abort_returns(recorder)
+            self.assertIn("Timed out", logs.output[0])
+            self.assertEqual(text(recorder), "")
+            self.assertTrue(recorder.interrupt_stop_event.is_set())
+        finally:
+            release.set()
+            worker.join(2)
+        self.assertFalse(worker.is_alive())
+        recorder.perform_final_transcription = lambda audio, **kwargs: "ready"
+        self.assertEqual(text(recorder), "ready")
+
+    def test_concurrent_abort_does_not_stop_twice_or_lose_interrupt(self):
+        recorder = AbortRecorderStub()
+        recorder.state = "recording"
+        recorder.is_recording = True
+        stopping = threading.Event()
+        release = threading.Event()
+
+        def stop():
+            stopping.set()
+            release.wait(5)
+
+        recorder.stop = mock.Mock(side_effect=stop)
+        first = threading.Thread(target=abort_recording, args=(recorder,), daemon=True)
+        first.start()
+        try:
+            self.assertTrue(stopping.wait(2))
+            self.assert_abort_returns(recorder)
+            self.assertEqual(text(recorder), "")
+            self.assertTrue(recorder.interrupt_stop_event.is_set())
+        finally:
+            release.set()
+            first.join(2)
+        recorder.stop.assert_called_once()
+        self.assertFalse(first.is_alive())
+
+    def test_overlapping_calls_both_receive_abort(self):
+        recorder = AbortRecorderStub()
+        recorder.state = "recording"
+        ready = threading.Barrier(3)
+        results = []
+
+        def wait_audio():
+            ready.wait(2)
+            recorder.interrupt_stop_event.wait(2)
+
+        recorder.wait_audio = wait_audio
+        workers = [
+            threading.Thread(target=lambda: results.append(text(recorder)), daemon=True)
+            for _ in range(2)
+        ]
+        for worker in workers:
+            worker.start()
+        ready.wait(2)
+        self.assert_abort_returns(recorder)
+        for worker in workers:
+            worker.join(2)
+        self.assertEqual(results, ["", ""])
+        self.assertFalse(recorder._text_calls)
 
     def test_repeated_abort_returns(self):
         recorder, _outcome = self.abort_just_before_response(("error", "boom"))

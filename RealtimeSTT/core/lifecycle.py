@@ -4,6 +4,7 @@ Internal recorder lifecycle API helpers.
 
 import copy
 import logging
+import threading
 import time
 
 from .realtime_text_stabilizer import RealtimeTextStabilizer
@@ -307,21 +308,37 @@ def wakeup_recorder(recorder):
     recorder.listen_start = time.time()
 
 
+# Allow several 100 ms result polls, even if a backend stops responding.
+_ABORT_WAIT_SECONDS = 0.5
+
+
 def abort_recording(recorder):
     """
     Aborts active recording and resets interruption bookkeeping.
     """
-    state = recorder.state
-    recorder.start_recording_on_voice_activity = False
-    recorder.stop_recording_on_voice_deactivity = False
-    # Look up the text() call before interrupting it. Without a running call
-    # (manual start(), repeated abort()) nobody would answer the interrupt.
-    text_call_finished = recorder._text_call_finished
-    recorder.interrupt_stop_event.set()
-    if recorder.state != "inactive":
-        if text_call_finished is not None:
-            text_call_finished.wait()
-        set_recorder_state(recorder, "transcribing")
-    recorder.was_interrupted.clear()
-    if recorder.is_recording:
-        recorder.stop()
+    with recorder._text_condition:
+        if recorder._aborting:
+            return
+        recorder._aborting = True
+    try:
+        recorder.start_recording_on_voice_activity = False
+        recorder.stop_recording_on_voice_deactivity = False
+        recorder.interrupt_stop_event.set()
+        if recorder.state != "inactive":
+            with recorder._text_condition:
+                # A synchronous callback cannot wait for its own text() to exit.
+                if threading.get_ident() not in recorder._text_calls.values():
+                    finished = recorder._text_condition.wait_for(
+                        lambda: not recorder._text_calls, timeout=_ABORT_WAIT_SECONDS
+                    )
+                else:
+                    finished = True
+            if not finished:
+                logger.warning("Timed out waiting for text() to finish during abort()")
+            set_recorder_state(recorder, "transcribing")
+        recorder.was_interrupted.clear()
+        if recorder.is_recording:
+            recorder.stop()
+    finally:
+        with recorder._text_condition:
+            recorder._aborting = False

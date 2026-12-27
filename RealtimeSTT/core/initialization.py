@@ -487,7 +487,9 @@ def _initialize_transcription_runtime(recorder, recorder_cls):
 
     recorder.interrupt_stop_event = mp.Event()
     recorder.was_interrupted = mp.Event()
-    recorder._text_call_finished = None
+    recorder._text_condition = threading.Condition()
+    recorder._text_calls = {}
+    recorder._aborting = False
     recorder.main_transcription_ready_event = mp.Event()
 
     recorder.transcript_process = None

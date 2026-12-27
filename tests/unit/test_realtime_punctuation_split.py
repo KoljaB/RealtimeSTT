@@ -213,6 +213,9 @@ class RealtimePunctuationSplitTests(unittest.TestCase):
         recorder.on_realtime_text_stabilization_update = None
         recorder.interrupt_stop_event = threading.Event()
         recorder.was_interrupted = threading.Event()
+        recorder._text_condition = threading.Condition()
+        recorder._text_calls = {}
+        recorder._aborting = False
         recorder.start_recording_event = threading.Event()
         recorder.stop_recording_event = threading.Event()
         recorder.shutdown_event = threading.Event()
