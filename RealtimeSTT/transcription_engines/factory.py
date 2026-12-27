@@ -17,6 +17,8 @@ ENGINE_CLASS_PATHS = {
         "TranscribeCppEngine",
     ),
     "openai_whisper": (".openai_whisper_engine", "OpenAIWhisperEngine"),
+    "whisper_megakernel": (".megakernel_engine", "WhisperMegakernelEngine"),
+    "voxtral_megakernel": (".megakernel_engine", "VoxtralMegakernelEngine"),
     "openai_api": (".openai_api_engine", "OpenAIAPIEngine"),
     "parakeet": (".parakeet_engine", "ParakeetEngine"),
     "nvidia_parakeet": (".parakeet_engine", "ParakeetEngine"),
