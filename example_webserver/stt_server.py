@@ -2,7 +2,13 @@ end_of_sentence_detection_pause = 0.45
 unknown_sentence_detection_pause = 0.7
 mid_sentence_detection_pause = 2.0
 
-from install_packages import check_and_install_packages
+try:
+    from install_packages import check_and_install_packages
+except ImportError:
+    # install_packages.py lives in RealtimeSTT_server/, not in this folder;
+    # without it, install the dependencies from requirements.txt instead.
+    def check_and_install_packages(packages):
+        pass
 
 check_and_install_packages([
     {
@@ -39,11 +45,14 @@ recorder = None
 recorder_ready = threading.Event()
 client_websocket = None
 prev_text = ""
+# The server's event loop. The recorder runs its callbacks in other threads,
+# and a websocket can only be used from the loop that owns it.
+main_loop = None
 
 
 async def send_to_client(message):
     global client_websocket
-    if client_websocket and client_websocket.open:
+    if client_websocket:
         try:
             await client_websocket.send(message)
         except websockets.exceptions.ConnectionClosed:
@@ -51,7 +60,13 @@ async def send_to_client(message):
             client_websocket = None
     else:
         print("No client connected or connection is closed.")
-        client_websocket = None  # Ensure it resets
+
+
+def send_from_thread(message):
+    """Send a message to the client from a recorder thread."""
+    if main_loop is None:
+        return
+    asyncio.run_coroutine_threadsafe(send_to_client(message), main_loop).result()
 
 def preprocess_text(text):
     # Remove leading whitespaces
@@ -86,14 +101,7 @@ def text_detected(text):
     prev_text = text
 
     try:
-        asyncio.new_event_loop().run_until_complete(
-            send_to_client(
-                json.dumps({
-                    'type': 'realtime',
-                    'text': text
-                })
-            )
-        )
+        send_from_thread(json.dumps({'type': 'realtime', 'text': text}))
     except Exception as e:
         print(f"Error in text_detected while sending to client: {e}")
     print(f"\r{text}", flush=True, end='')
@@ -139,14 +147,7 @@ def _recorder_thread():
         print(f"\rSentence2: {full_sentence}")
         prev_text = ""
         try:
-            asyncio.new_event_loop().run_until_complete(
-                send_to_client(
-                    json.dumps({
-                        'type': 'fullSentence',
-                        'text': full_sentence
-                    })
-                )
-            )
+            send_from_thread(json.dumps({'type': 'fullSentence', 'text': full_sentence}))
         except Exception as e:
             print(f"Error in _recorder_thread while sending to client: {e}")
         print(f"\rSentence3: {full_sentence}")
@@ -172,7 +173,7 @@ def decode_and_resample(
 
     return resampled_audio.astype(np.int16).tobytes()
 
-async def echo(websocket, path):
+async def echo(websocket):
     print("Client connected")
     global client_websocket
     client_websocket = websocket
@@ -196,16 +197,21 @@ async def echo(websocket, path):
         print("Resetting client_websocket after disconnect")
         client_websocket = None  # Reset websocket reference
 
-def main():            
-    start_server = websockets.serve(echo, "localhost", 8011)
+async def serve():
+    global main_loop
+    main_loop = asyncio.get_running_loop()
+    # websockets 14+ needs a running event loop to create the server.
+    async with websockets.serve(echo, "localhost", 8011):
+        print("Server started. Press Ctrl+C to stop the server.")
+        await asyncio.Future()  # run forever
 
+
+def main():            
     recorder_thread = threading.Thread(target=_recorder_thread)
     recorder_thread.start()
     recorder_ready.wait()
 
-    print("Server started. Press Ctrl+C to stop the server.")
-    asyncio.get_event_loop().run_until_complete(start_server)
-    asyncio.get_event_loop().run_forever()
+    asyncio.run(serve())
 
 
 if __name__ == '__main__':
