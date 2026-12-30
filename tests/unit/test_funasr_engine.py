@@ -60,6 +60,7 @@ class FunASRFactoryTests(unittest.TestCase):
 
         self.assertIn("funasr", engines)
         self.assertIn("fun_asr", engines)
+        self.assertIn("sensevoice", engines)
 
     def test_factory_creates_funasr_with_mocked_backend(self):
         config = TranscriptionEngineConfig(model="iic/SenseVoiceSmall")
@@ -68,11 +69,13 @@ class FunASRFactoryTests(unittest.TestCase):
             "RealtimeSTT.transcription_engines.funasr_engine.FunASRBackend",
             FakeBackend,
         ):
-            engine = create_transcription_engine("fun-asr", config)
+            for name in ("funasr", "fun-asr", "fun_asr", "sensevoice"):
+                with self.subTest(name=name):
+                    engine = create_transcription_engine(name, config)
 
-        self.assertIsInstance(engine, FunASREngine)
-        self.assertIsInstance(engine.backend, FakeBackend)
-        self.assertIs(engine.backend.config, config)
+                    self.assertIsInstance(engine, FunASREngine)
+                    self.assertIsInstance(engine.backend, FakeBackend)
+                    self.assertIs(engine.backend.config, config)
 
 
 class FunASRBackendTests(unittest.TestCase):

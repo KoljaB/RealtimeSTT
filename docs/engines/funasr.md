@@ -41,14 +41,27 @@ SenseVoice models include control tags such as language, emotion, speech type,
 or inverse text-normalization markers in the transcript text; treat that output
 format as backend-specific while the adapter is experimental.
 
-For CPU:
+For CPU, use the `sensevoice` alias. On releases without this alias, use
+`transcription_engine="funasr"`.
 
 ```python
+from RealtimeSTT import AudioToTextRecorder
+
 recorder = AudioToTextRecorder(
-    transcription_engine="funasr",
+    transcription_engine="sensevoice",
     model="iic/SenseVoiceSmall",
     device="cpu",
 )
+```
+
+To reduce false transcriptions during silence, optionally add this argument to
+the recorder call. FunASR downloads a separate voice activity detection (VAD)
+model on first use.
+
+```python
+transcription_engine_options={
+    "vad_model": "iic/speech_fsmn_vad_zh-cn-16k-common-pytorch",
+}
 ```
 
 If `model` is omitted, `AudioToTextRecorder` still supplies its legacy Whisper
