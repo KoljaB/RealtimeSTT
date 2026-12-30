@@ -28,10 +28,14 @@ import struct
 import sys
 import tempfile
 import time
-import unicodedata
 import urllib.parse
 import wave
 from typing import Any, Iterable, Mapping, Sequence
+
+if __package__:
+    from ._asr_text import normalize_text
+else:  # Direct invocation with python tools/benchmarks/benchmark_asr_*.py
+    from _asr_text import normalize_text
 
 
 SERVER_SAMPLE_RATE = 16_000
@@ -103,15 +107,6 @@ def map_language(value: Any) -> str:
     if normalized in _LANGUAGE_ALIASES:
         return _LANGUAGE_ALIASES[normalized]
     return normalized or "unknown"
-
-
-def normalize_text(value: Any) -> str:
-    """Normalize text consistently for WER/CER/exact-match measurements."""
-
-    normalized = unicodedata.normalize("NFKC", str(value or "")).casefold()
-    return " ".join(
-        "".join(char if char.isalnum() else " " for char in normalized).split()
-    )
 
 
 def edit_distance(reference: Sequence[Any], hypothesis: Sequence[Any]) -> int:
