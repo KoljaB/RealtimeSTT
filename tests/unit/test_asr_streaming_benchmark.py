@@ -146,6 +146,34 @@ class StreamingBenchmarkUtilityTests(unittest.TestCase):
                 concurrency=0,
             )
 
+    def test_vowel_change_counts_as_a_word_error_in_both_benchmarks(self):
+        reference, hypothesis = "है", "हो"
+        http = ab_benchmark.accuracy([{
+            "reference_normalized": ab_benchmark.normalize_text(reference),
+            "hypothesis_normalized": ab_benchmark.normalize_text(hypothesis),
+        }])
+        streaming = benchmark.accuracy_by_language([{
+            "expected_language": "hi",
+            "reference": reference,
+            "final_text": hypothesis,
+        }])["overall"]
+        for metrics in (http, streaming):
+            self.assertEqual(metrics["exact_match_rate"], 0.0)
+            self.assertEqual(metrics["wer"], 1.0)
+            self.assertEqual(metrics["cer"], 0.5)
+        self.assertTrue(
+            benchmark.hypothesis_to_final_semantics([reference], hypothesis)["replacement_required"]
+        )
+
+    def test_vowel_signs_do_not_split_words_or_form_words_alone(self):
+        for normalize in (ab_benchmark.normalize_text, benchmark.normalize_text):
+            self.assertEqual(normalize("कैसे, हो?"), "कैसे हो")
+            self.assertEqual(normalize("किताब"), "किताब")
+            self.assertEqual(normalize("ি"), "")
+            self.assertEqual(normalize("কো"), normalize("কো"))
+            self.assertEqual(normalize("বাংলা"), "বাংলা")
+            self.assertEqual(normalize("Hello! 🙂 WORLD"), "hello world")
+
     def test_metrics_report_revisions_and_final_replacement(self):
         partials = ["hello", "hello wor", "hello world"]
         monotonic = benchmark.partial_prefix_monotonicity(partials)

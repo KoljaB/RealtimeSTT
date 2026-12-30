@@ -21,7 +21,6 @@ import random
 import statistics
 import sys
 import time
-import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -29,6 +28,11 @@ import wave
 from array import array
 from pathlib import Path
 from typing import Any, Iterable, Sequence
+
+if __package__:
+    from ._asr_text import normalize_text
+else:  # Direct invocation with python tools/benchmarks/benchmark_asr_*.py
+    from _asr_text import normalize_text
 
 
 @dataclass(frozen=True)
@@ -42,13 +46,6 @@ class Clip:
     wav_path: Path
     pcm16: bytes
     audio_duration_s: float
-
-
-def normalize_text(text: str) -> str:
-    value = unicodedata.normalize("NFKC", str(text or "")).casefold()
-    return " ".join(
-        "".join(char if char.isalnum() else " " for char in value).split()
-    )
 
 
 def edit_distance(reference: Sequence[Any], hypothesis: Sequence[Any]) -> int:
