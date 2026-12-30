@@ -50,6 +50,7 @@ ENGINE_CLASS_PATHS = {
     "kroko_native": (".kroko_fp32_engine", "KrokoFp32Engine"),
     "funasr": (".funasr_engine", "FunASREngine"),
     "fun_asr": (".funasr_engine", "FunASREngine"),
+    "sensevoice": (".funasr_engine", "FunASREngine"),
 }
 
 
