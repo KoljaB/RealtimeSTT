@@ -627,11 +627,15 @@ def decode_and_resample(
     num_original_samples = len(audio_np)
     num_target_samples = int(num_original_samples * target_sample_rate /
                                 original_sample_rate)
+    if num_target_samples == 0:
+        # An empty or tiny packet: scipy cannot resample to zero samples
+        return b""
 
     # Resample the audio
     resampled_audio = resample(audio_np, num_target_samples)
 
-    return resampled_audio.astype(np.int16).tobytes()
+    # Ringing can exceed the PCM16 range and wrap to the opposite polarity
+    return np.clip(resampled_audio, -32768, 32767).astype(np.int16).tobytes()
 
 async def control_handler(websocket):
     debug_print(f"New control connection from {websocket.remote_address}")
