@@ -777,7 +777,7 @@ async def data_handler(websocket):
     except websockets.exceptions.ConnectionClosed as e:
         print(f"{bcolors.WARNING}Data client disconnected: {e}{bcolors.ENDC}")
     finally:
-        data_connections.remove(websocket)
+        data_connections.discard(websocket)  # broadcast_audio_messages may have removed it already
         recorder.clear_audio_queue()  # Ensure audio queue is cleared if client disconnects
 
 async def broadcast_audio_messages():
@@ -791,7 +791,7 @@ async def broadcast_audio_messages():
                     print(f"  [{timestamp}] Sending message: {bcolors.OKBLUE}{message}{bcolors.ENDC}\n", flush=True, end="")
                 await conn.send(message)
             except websockets.exceptions.ConnectionClosed:
-                data_connections.remove(conn)
+                data_connections.discard(conn)  # data_handler may have removed it during the send
 
 # Helper function to create event loop bound closures for callbacks
 def make_callback(loop, callback):
