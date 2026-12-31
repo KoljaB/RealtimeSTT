@@ -170,7 +170,8 @@ def decode_and_resample(
     # Resample the audio
     resampled_audio = resample(audio_np, num_target_samples)
 
-    return resampled_audio.astype(np.int16).tobytes()
+    # Ringing can exceed the PCM16 range and wrap to the opposite polarity
+    return np.clip(resampled_audio, -32768, 32767).astype(np.int16).tobytes()
 
 async def echo(websocket, path):
     print("Client connected")
