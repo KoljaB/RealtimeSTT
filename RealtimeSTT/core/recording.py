@@ -367,7 +367,7 @@ def run_recording_worker(recorder):
                             else:
                                 self.frames[0] = frame[wakeword_samples_to_remove * 2:]
                                 samples_removed += wakeword_samples_to_remove
-                                samples_to_remove = 0
+                                wakeword_samples_to_remove = 0
 
                         wakeword_samples_to_remove = 0
                         set_active_speech_tail_from_frames(self, self.frames)
