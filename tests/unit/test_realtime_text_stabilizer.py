@@ -231,6 +231,42 @@ class RealtimeTextStabilizerTests(unittest.TestCase):
         self.assertEqual(punctuation_edge.stable_text, event.stable_text)
         self.assertEqual(punctuation_edge.unstable_text, "!")
 
+    def test_characters_that_expand_when_compared_are_written_once(self):
+        # NFKC and casefold() turn each of these into two or three characters.
+        for text in (
+            "Die Straße ist groß und weiß",
+            "İstanbul çok güzel",
+            "今天25℃很热",
+            "হ\u09dfতো আমি যাব",
+            "Add 1½ cups",
+        ):
+            with self.subTest(text=text):
+                self.stabilizer.reset("rec-1", segment_id="seg-1")
+                for sequence in range(1, 6):
+                    event = self.observe(text, sequence, completed_at=sequence * 0.5)
+
+                self.assertEqual(event.stable_text, text)
+                self.assertEqual(event.display_text, text)
+                self.assertEqual(event.consensus_text, text)
+
+    def test_expanding_characters_continue_another_stable_spelling(self):
+        cases = {
+            ("Stras", "Straße"): "Strasse",
+            ("Ben Istanbul elli", "Ben İstanbul elli"): "Ben İstanbul elli",
+            ("1", "½ cup of sugar"): "1\u20442 cup of sugar",
+        }
+        for (first, second), expected in cases.items():
+            with self.subTest(first=first, second=second):
+                self.stabilizer.reset("rec-1", segment_id="seg-1")
+                deltas = []
+                for sequence in range(1, 12):
+                    text = first if sequence <= 3 else second
+                    event = self.observe(text, sequence, completed_at=sequence * 0.5)
+                    deltas.append(event.stable_delta)
+
+                self.assertEqual(event.stable_text, expected)
+                self.assertEqual("".join(deltas), expected)
+
     def test_one_hallucination_is_ignored_and_prior_history_recovers(self):
         self.observe("turnon", 1, completed_at=0.00)
         self.observe("turnon", 2, completed_at=0.40)

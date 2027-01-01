@@ -448,6 +448,7 @@ class RealtimeTextStabilizer:
                     len(old_consensus_comparison_text),
                     new_consensus_frontier,
                     observation.completed_at_monotonic,
+                    written_text=self._consensus_text,
                 )
             self._consensus_comparison_text = new_consensus_comparison_text
             self._consensus_text = new_consensus_text
@@ -466,6 +467,7 @@ class RealtimeTextStabilizer:
                 old_public_frontier,
                 len(self._consensus_comparison_text),
                 observation.completed_at_monotonic,
+                written_text=self._stable_text,
             )
             self._stable_text += public_delta
             self._stable_comparison_text = self._consensus_comparison_text
@@ -794,9 +796,10 @@ class RealtimeTextStabilizer:
         old_frontier: int,
         new_frontier: int,
         now: float,
+        written_text: str = "",
     ) -> str:
         """
-        Builds the public delta for newly stable text.
+        Builds the public delta that follows written_text.
         """
 
         parts: List[str] = []
@@ -810,15 +813,26 @@ class RealtimeTextStabilizer:
             ):
                 parts.append(punctuation)
             char = projection.comparison_text[offset]
-            if char == " ":
+            start = projection.raw_starts[offset]
+            raw_char = projection.raw[start:projection.raw_ends[offset]]
+            if offset > 0 and projection.raw_starts[offset - 1] == start:
+                # "ß" is compared as "ss" but written once. Only when the
+                # written text has another spelling ("Stras"), add the rest.
+                if (
+                    old_frontier > 0
+                    and projection.raw_starts[old_frontier - 1] == start
+                    and not written_text.endswith(raw_char)
+                ):
+                    parts.append(char)
+                continue
+
+            if char == " " and raw_char.isspace():
                 if parts and parts[-1] == " ":
                     continue
                 parts.append(" ")
                 continue
 
-            start = projection.raw_starts[offset]
-            end = projection.raw_ends[offset]
-            parts.append(projection.raw[start:end])
+            parts.append(raw_char)
 
         return "".join(parts).rstrip()
 
